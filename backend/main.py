@@ -35,7 +35,11 @@ app.add_middleware(
 )
 
 Base.metadata.create_all(bind=engine)
-os.makedirs("uploads", exist_ok=True)
+
+# Ensure uploads dir exists relative to this file
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key)
@@ -255,7 +259,7 @@ async def extract_bill(
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_name = "".join(c for c in (file.filename or "bill") if c.isalnum() or c in "._-")
         filename = f"{timestamp}_{safe_name}"
-        filepath = f"uploads/{filename}"
+        filepath = os.path.join(UPLOAD_DIR, filename)
         img_thumb = image.copy()
         img_thumb.thumbnail((500, 700))
         img_thumb.save(filepath)
@@ -410,7 +414,9 @@ async def delete_bill(
             raise HTTPException(status_code=404, detail="Bill not found")
         if b.image_path:
             try:
-                os.remove(b.image_path.lstrip("/"))
+                img_name = os.path.basename(b.image_path)
+                full_path = os.path.join(UPLOAD_DIR, img_name)
+                os.remove(full_path)
             except Exception:
                 pass
         db.query(BillItem).filter(BillItem.bill_id == bill_id).delete()
@@ -509,5 +515,7 @@ async def analytics_shops(
 
 
 # ── STATIC FILES ───────────────────────────────────────────────────
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-app.mount("/", StaticFiles(directory="../frontend", html=True), name="frontend")
+FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
+
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

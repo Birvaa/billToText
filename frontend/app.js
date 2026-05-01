@@ -268,7 +268,7 @@ function renderHistory(bills) {
     grid.innerHTML = bills.map(b => `
         <div class="bill-card" onclick="viewBill(${b.id})">
             ${b.image_path 
-                ? `<img src="${b.image_path}" class="bill-thumb" alt="bill">` 
+                ? `<img src="${b.image_path}" class="bill-thumb" alt="bill" onerror="this.src=''; this.className='bill-thumb-placeholder'; this.innerHTML='🧾';">` 
                 : `<div class="bill-thumb-placeholder">🧾</div>`
             }
             <div class="bill-info">

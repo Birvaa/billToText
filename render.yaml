@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: bill-to-text
+    env: python
+    buildCommand: "pip install -r backend/requirements.txt"
+    startCommand: "cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.0
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false # Set this in the Render Dashboard from Supabase
+      - key: SECRET_KEY
+        generateValue: true
