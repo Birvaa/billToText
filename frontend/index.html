@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BillToText — Smart Bill Scanner</title>
+  <meta name="description" content="Upload bill images and extract structured data including products, prices, dates, and shop info with AI." />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-brand">
+      <div class="logo-icon">🧾</div>
+      BillToText
+    </div>
+    <div class="nav-tabs" role="tablist">
+      <button class="nav-tab active" id="tab-upload" onclick="switchTab('upload')" aria-selected="true">
+        📤 Upload
+      </button>
+      <button class="nav-tab" id="tab-history" onclick="switchTab('history')" aria-selected="false">
+        📋 History
+      </button>
+      <button class="nav-tab" id="tab-analytics" onclick="switchTab('analytics')" aria-selected="false">
+        📊 Analytics
+      </button>
+    </div>
+    <div class="nav-user" id="nav-user-info" style="display:none">
+      <span id="user-display-name">User</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding: 5px 10px; font-size: 0.8rem">Logout</button>
+    </div>
+    <div style="width:140px" id="nav-spacer"></div>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- UPLOAD PAGE                                                     -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="page active" id="page-upload">
+    <div class="page-header">
+      <h1>Scan a Bill</h1>
+      <p>Upload any receipt or bill image — AI will extract all the data instantly.</p>
+    </div>
+
+    <!-- Drop Zone -->
+    <div id="upload-zone" onclick="document.getElementById('file-input').click()" role="button" aria-label="Upload bill image">
+      <span class="upload-icon">📸</span>
+      <h2>Drop your bill here</h2>
+      <p>Supports JPG, PNG, WEBP, HEIC — any receipt or invoice</p>
+      <div class="browse-btn">Browse File</div>
+    </div>
+    <input type="file" id="file-input" accept="image/*" hidden />
+
+    <!-- Preview -->
+    <div id="preview-section">
+      <img id="preview-img" class="preview-img" alt="Bill preview" />
+      <div class="preview-actions">
+        <button class="btn btn-primary" id="extract-btn" onclick="extractBill()">
+          ✨ Extract Data
+        </button>
+        <button class="btn btn-ghost" onclick="clearUpload()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <p class="loading-text">Analyzing your bill with AI…</p>
+    </div>
+
+    <!-- Result -->
+    <div id="result-section">
+      <div class="result-header">
+        <h2>✅ Extraction Complete</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" onclick="copyJSON()" title="Copy raw JSON">📋 Copy JSON</button>
+          <button class="btn btn-ghost" onclick="downloadCSV()" title="Download CSV">⬇ CSV</button>
+        </div>
+      </div>
+
+      <!-- Shop + Date info -->
+      <div class="result-grid" id="info-grid"></div>
+
+      <!-- Line items -->
+      <div class="items-table-wrap" id="items-wrap" style="margin-bottom:1rem;"></div>
+
+      <!-- Totals -->
+      <div class="totals-box" id="totals-box"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- HISTORY PAGE                                                    -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-history">
+    <div class="page-header">
+      <h1>Bill History</h1>
+      <p>All your scanned bills, searchable and filterable.</p>
+    </div>
+
+    <div class="search-bar">
+      <input type="text" id="search-shop" placeholder="🔍  Search by shop name…" oninput="loadHistory()" />
+      <select id="filter-month" onchange="loadHistory()">
+        <option value="">All Months</option>
+        <option value="1">January</option><option value="2">February</option>
+        <option value="3">March</option><option value="4">April</option>
+        <option value="5">May</option><option value="6">June</option>
+        <option value="7">July</option><option value="8">August</option>
+        <option value="9">September</option><option value="10">October</option>
+        <option value="11">November</option><option value="12">December</option>
+      </select>
+      <select id="filter-year" onchange="loadHistory()">
+        <option value="">All Years</option>
+      </select>
+    </div>
+
+    <div class="bills-grid" id="bills-grid">
+      <div class="empty-state" style="grid-column:1/-1">
+        <span class="empty-icon">🧾</span>
+        <p>No bills yet — upload your first one!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- ANALYTICS PAGE                                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <div class="page" id="page-analytics">
+    <div class="page-header">
+      <h1>Expense Analytics</h1>
+      <p>Visualize your spending patterns over time.</p>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-icon">💰</span>
+        <div class="stat-value" id="stat-this-month">—</div>
+        <div class="stat-label">This Month</div>
+        <div class="stat-change" id="stat-change">—</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">🧾</span>
+        <div class="stat-value" id="stat-total-bills">—</div>
+        <div class="stat-label">Bills Scanned</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">📈</span>
+        <div class="stat-value" id="stat-total-spent">—</div>
+        <div class="stat-label">Total Spent</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">🛒</span>
+        <div class="stat-value" id="stat-avg-bill">—</div>
+        <div class="stat-label">Avg Bill</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>📅 Monthly Spending</h3>
+        <div class="chart-wrap" style="height:260px;">
+          <canvas id="monthly-chart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>🏪 Top Shops</h3>
+        <div id="shops-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+
+<!-- Bill Detail Modal -->
+<div class="modal-backdrop" id="bill-modal" onclick="closeModal(event)">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <h3 id="modal-title">Bill Details</h3>
+      <button class="modal-close" onclick="closeBillModal()" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<!-- Auth Overlay -->
+<div id="auth-overlay" class="auth-overlay">
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Login</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">Sign Up</button>
+    </div>
+
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" required placeholder="name@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" required placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Login</button>
+    </form>
+
+    <form id="signup-form" onsubmit="handleSignup(event)" style="display:none">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signup-name" required placeholder="John Doe" />
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signup-email" required placeholder="name@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signup-password" required placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast" role="alert" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

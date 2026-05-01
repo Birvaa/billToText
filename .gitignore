@@ -1,0 +1,17 @@
+# Environment variables (API Keys)
+.env
+
+# Database
+backend/bills.db
+
+# Uploaded images
+backend/uploads/
+
+# Python virtual environment
+backend/venv/
+backend/__pycache__/
+*.pyc
+
+# IDE folders
+.vscode/
+.idea/

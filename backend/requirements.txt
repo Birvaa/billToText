@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+google-genai
+python-multipart
+Pillow
+python-dotenv
+sqlalchemy
+aiofiles
+passlib[bcrypt]
+python-jose[cryptography]
+bcrypt==3.2.0
